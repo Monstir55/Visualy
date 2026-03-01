@@ -1,0 +1,267 @@
+-- [[ MONSTIRXY HUB - PRISM EDITION ]] --
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Mouse = LocalPlayer:GetMouse()
+local Camera = workspace.CurrentCamera
+
+-- [[ TRANSLATION DATA ]] --
+local Languages = {
+    ["United Kingdom"] = {
+        General = "General", Combat = "Combat", Others = "Others",
+        UserLabel = "User: ", ExecLabel = "Executor: ",
+        Aimlock = "Prism Aimlock", ESP = "Live Role ESP",
+        Speed = "WalkSpeed", Jump = "JumpPower", LangHeader = "Select Language", Welcome = "Hello, "
+    },
+    ["Brazil"] = {
+        General = "Geral", Combat = "Combate", Others = "Outros",
+        UserLabel = "Usuário: ", ExecLabel = "Executor: ",
+        Aimlock = "Aimlock Prism", ESP = "ESP de Função",
+        Speed = "Velocidade", Jump = "Pulo", LangHeader = "Idioma", Welcome = "Olá, "
+    },
+    ["Espanol"] = {
+        General = "General", Combat = "Combate", Others = "Otros",
+        UserLabel = "Usuario: ", ExecLabel = "Ejecutor: ",
+        Aimlock = "Aimlock Prisma", ESP = "ESP de Rol Vivo",
+        Speed = "Velocidad", Jump = "Salto", LangHeader = "Idioma", Welcome = "Hola, "
+    },
+    ["Russia"] = {
+        General = "Общее", Combat = "Бой", Others = "Другое",
+        UserLabel = "Пользователь: ", ExecLabel = "Экзекутор: ",
+        Aimlock = "Призма Аимлок", ESP = "Живой ESP",
+        Speed = "Скорость", Jump = "Прыжок", LangHeader = "Выберите язык", Welcome = "Привет, "
+    },
+    ["Vietnam"] = {
+        General = "Tổng quan", Combat = "Chiến đấu", Others = "Khác",
+        UserLabel = "Người dùng: ", ExecLabel = "Trình chạy: ",
+        Aimlock = "Aimlock Cầu Vồng", ESP = "ESP vai trò",
+        Speed = "Tốc độ", Jump = "Sức mạnh nhảy", LangHeader = "Ngôn ngữ", Welcome = "Chào, "
+    }
+}
+
+local CurrentLang = "United Kingdom"
+local UI_Elements = {}
+
+-- [[ SETTINGS ]] --
+local Settings = { 
+    Aimlock = false, 
+    ESP = false, 
+    WalkSpeed = 16, 
+    JumpPower = 50,
+    Smoothness = 0.25
+}
+
+local Theme = {
+    Bg = Color3.fromRGB(10, 10, 12),
+    Sidebar = Color3.fromRGB(5, 5, 7),
+    Accent = Color3.fromRGB(0, 200, 255),
+    Element = Color3.fromRGB(18, 18, 22),
+    Text = Color3.fromRGB(255, 255, 255),
+    SecondaryText = Color3.fromRGB(150, 150, 160)
+}
+
+-- [[ ACCURACY ENGINE ]] --
+
+local function GetRole(P)
+    if not P or not P.Character then return "Innocent" end
+    local char, bp = P.Character, P:FindFirstChild("Backpack")
+    -- Robust detection checking both character and backpack tools
+    local hasKnife = char:FindFirstChild("Knife") or (bp and bp:FindFirstChild("Knife")) or char:FindFirstChild("Slasher")
+    local hasGun = char:FindFirstChild("Gun") or char:FindFirstChild("Revolver") or (bp and (bp:FindFirstChild("Gun") or bp:FindFirstChild("Revolver")))
+    
+    if hasKnife then return "Murderer" end
+    if hasGun then return "Sheriff" end
+    return "Innocent"
+end
+
+local function GetTarget()
+    local target, dist = nil, math.huge
+    for _, v in pairs(Players:GetPlayers()) do
+        if v ~= LocalPlayer and v.Character and v.Character:FindFirstChild("Head") then
+            local role = GetRole(v)
+            local pos, vis = Camera:WorldToViewportPoint(v.Character.Head.Position)
+            if vis then
+                local mag = (Vector2.new(pos.X, pos.Y) - Vector2.new(Mouse.X, Mouse.Y)).Magnitude
+                -- Prioritize Murderer above all
+                if role == "Murderer" then return v end
+                if mag < dist then target, dist = v, mag end
+            end
+        end
+    end
+    return target
+end
+
+RunService.RenderStepped:Connect(function()
+    -- Smooth Aimlock
+    if Settings.Aimlock then
+        local t = GetTarget()
+        if t then
+            local goal = CFrame.new(Camera.CFrame.Position, t.Character.Head.Position)
+            Camera.CFrame = Camera.CFrame:Lerp(goal, Settings.Smoothness)
+        end
+    end
+    -- ESP
+    if Settings.ESP then
+        for _, v in pairs(Players:GetPlayers()) do
+            if v ~= LocalPlayer and v.Character then
+                local h = v.Character:FindFirstChild("MonstESP") or Instance.new("Highlight", v.Character)
+                h.Name = "MonstESP"; local r = GetRole(v)
+                h.FillColor = (r == "Murderer" and Color3.new(1,0,0)) or (r == "Sheriff" and Color3.new(0,0.6,1)) or Color3.new(1,1,1)
+                h.OutlineColor = Color3.new(1,1,1); h.Enabled = true
+            end
+        end
+    end
+    -- Speed/Jump
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+        local hum = LocalPlayer.Character.Humanoid
+        hum.WalkSpeed, hum.JumpPower = Settings.WalkSpeed, Settings.JumpPower
+    end
+end)
+
+-- [[ UI SYSTEM ]] --
+local Gui = Instance.new("ScreenGui", (gethui and gethui()) or game:GetService("CoreGui"))
+Gui.Name = "Monstirxy_Prism"
+
+-- RAINBOW COMPONENTS
+local function CreateRainbow(parent)
+    local stroke = Instance.new("UIStroke", parent)
+    stroke.Thickness = 2
+    local grad = Instance.new("UIGradient", stroke)
+    grad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.new(1,0,0)), 
+        ColorSequenceKeypoint.new(0.5, Color3.new(0,1,0)), 
+        ColorSequenceKeypoint.new(1, Color3.new(0,0,1))
+    })
+    RunService.Heartbeat:Connect(function() grad.Rotation = (grad.Rotation + 2) % 360 end)
+    return grad
+end
+
+local Main = Instance.new("Frame", Gui)
+Main.Size, Main.Position = UDim2.new(0, 540, 0, 400), UDim2.new(0.5, -270, 0.5, -200)
+Main.BackgroundColor3 = Theme.Bg; Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 12)
+Instance.new("UIStroke", Main).Color = Color3.fromRGB(40,40,45)
+
+-- THE RAINBOW SIDEBAR
+local Sidebar = Instance.new("Frame", Main)
+Sidebar.Size, Sidebar.BackgroundColor3 = UDim2.new(0, 160, 1, 0), Theme.Sidebar
+Instance.new("UICorner", Sidebar).CornerRadius = UDim.new(0, 12)
+local SideStroke = Instance.new("UIStroke", Sidebar)
+SideStroke.Thickness, SideStroke.ApplyStrokeMode = 2, "Border"
+local SideGrad = Instance.new("UIGradient", SideStroke)
+SideGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.new(1, 0, 0)),
+    ColorSequenceKeypoint.new(0.2, Color3.new(1, 1, 0)),
+    ColorSequenceKeypoint.new(0.4, Color3.new(0, 1, 0)),
+    ColorSequenceKeypoint.new(0.6, Color3.new(0, 1, 1)),
+    ColorSequenceKeypoint.new(0.8, Color3.new(0, 0, 1)),
+    ColorSequenceKeypoint.new(1, Color3.new(1, 0, 1))
+})
+RunService.Heartbeat:Connect(function() SideGrad.Rotation = (SideGrad.Rotation + 3) % 360 end)
+
+local Logo = Instance.new("TextLabel", Sidebar)
+Logo.Size, Logo.Text = UDim2.new(1, 0, 0, 70), "MONSTIRXY"
+Logo.Font, Logo.TextColor3, Logo.TextSize = "GothamBold", Theme.Accent, 20; Logo.BackgroundTransparency = 1
+
+local TabHold = Instance.new("Frame", Sidebar)
+TabHold.Size, TabHold.Position = UDim2.new(1, 0, 1, -90), UDim2.new(0, 0, 0, 75); TabHold.BackgroundTransparency = 1
+Instance.new("UIListLayout", TabHold).Padding = UDim.new(0, 6)
+
+local Content = Instance.new("Frame", Main)
+Content.Size, Content.Position = UDim2.new(1, -180, 1, -60), UDim2.new(0, 175, 0, 45); Content.BackgroundTransparency = 1
+
+-- RAINBOW RESTORE BUTTON
+local RestoreBtn = Instance.new("ImageButton", Gui)
+RestoreBtn.Size, RestoreBtn.Position = UDim2.new(0, 60, 0, 60), UDim2.new(0, 20, 0.5, -30)
+RestoreBtn.BackgroundColor3, RestoreBtn.Image = Theme.Bg, "rbxassetid://73818282156097"
+RestoreBtn.Visible = false; Instance.new("UICorner", RestoreBtn).CornerRadius = UDim.new(1,0)
+CreateRainbow(RestoreBtn)
+
+-- CONTROLS
+local Close = Instance.new("TextButton", Main)
+Close.Size, Close.Position, Close.Text = UDim2.new(0, 26, 0, 26), UDim2.new(1, -36, 0, 10), "×"
+Close.BackgroundColor3, Close.TextColor3, Close.Font, Close.TextSize = Theme.Element, Theme.Text, "GothamBold", 20
+Instance.new("UICorner", Close)
+
+local Mini = Instance.new("TextButton", Main)
+Mini.Size, Mini.Position, Mini.Text = UDim2.new(0, 26, 0, 26), UDim2.new(1, -68, 0, 10), "−"
+Mini.BackgroundColor3, Mini.TextColor3, Mini.Font, Mini.TextSize = Theme.Element, Theme.Text, "GothamBold", 20
+Instance.new("UICorner", Mini)
+
+-- API BUILDER
+local function UpdateUI()
+    local L = Languages[CurrentLang]; UI_Elements.Tab1.Text, UI_Elements.Tab2.Text, UI_Elements.Tab3.Text = L.General, L.Combat, L.Others
+    UI_Elements.Welcome.Text = (L.Welcome or "Hello, ") .. LocalPlayer.DisplayName
+    UI_Elements.UserLabel.Text = L.UserLabel .. "@" .. LocalPlayer.Name
+    UI_Elements.ExecLabel.Text = L.ExecLabel .. (identifyexecutor and identifyexecutor() or "Solara")
+    UI_Elements.AimToggle.Text, UI_Elements.ESPToggle.Text = L.Aimlock, L.ESP
+    UI_Elements.WSLabel.Text, UI_Elements.JPLabel.Text = L.Speed, L.Jump
+    UI_Elements.LangHeader.Text = L.LangHeader
+end
+
+local ActiveTab = nil
+local function CreateTab(name, key)
+    local b = Instance.new("TextButton", TabHold); b.Size, b.BackgroundTransparency, b.Text, b.Font, b.TextSize = UDim2.new(1, -10, 0, 38), 1, name, "GothamMedium", 14
+    b.Position, b.TextColor3 = UDim2.new(0,10,0,0), Theme.SecondaryText; UI_Elements[key] = b
+    local p = Instance.new("ScrollingFrame", Content); p.Size, p.BackgroundTransparency, p.Visible = UDim2.new(1, 0, 1, 0), 1, false
+    p.ScrollBarThickness = 0; Instance.new("UIListLayout", p).Padding = UDim.new(0, 10)
+    b.MouseButton1Click:Connect(function()
+        if ActiveTab then ActiveTab.P.Visible, ActiveTab.B.TextColor3 = false, Theme.SecondaryText end
+        p.Visible, b.TextColor3 = true, Color3.new(1,1,1); ActiveTab = {P = p, B = b}
+    end)
+    if not ActiveTab then p.Visible, b.TextColor3 = true, Color3.new(1,1,1); ActiveTab = {P = p, B = b} end
+    return p
+end
+
+-- [[ TABS CONTENT ]] --
+local General = CreateTab("General", "Tab1")
+local Profile = Instance.new("Frame", General); Profile.Size, Profile.BackgroundColor3 = UDim2.new(1,-5,0,110), Theme.Element; Instance.new("UICorner", Profile)
+local Avi = Instance.new("ImageLabel", Profile); Avi.Size, Avi.Position = UDim2.new(0,80,0,80), UDim2.new(0,15,0,15)
+Avi.Image = Players:GetUserThumbnailAsync(LocalPlayer.UserId, "HeadShot", "Size420x420"); Instance.new("UICorner", Avi).CornerRadius = UDim.new(1,0)
+Instance.new("UIStroke", Avi).Color = Theme.Accent
+local W = Instance.new("TextLabel", Profile); W.Position, W.Size, W.BackgroundTransparency, W.TextXAlignment, W.Font, W.TextColor3 = UDim2.new(0,110,0,20), UDim2.new(1,-120,0,30), 1, "Left", "GothamBold", Theme.Text; W.TextSize = 16; UI_Elements.Welcome = W
+local UL = Instance.new("TextLabel", Profile); UL.Position, UL.Size, UL.BackgroundTransparency, UL.TextXAlignment, UL.Font, UL.TextColor3 = UDim2.new(0,110,0,45), UDim2.new(1,-120,0,20), 1, "Left", "GothamMedium", Theme.SecondaryText; UI_Elements.UserLabel = UL
+local EL = Instance.new("TextLabel", Profile); EL.Position, EL.Size, EL.BackgroundTransparency, EL.TextXAlignment, EL.Font, EL.TextColor3 = UDim2.new(0,110,0,70), UDim2.new(1,-120,0,20), 1, "Left", "GothamMedium", Theme.Accent; UI_Elements.ExecLabel = EL
+
+local Combat = CreateTab("Combat", "Tab2")
+local function AddToggle(p, text, key, cb)
+    local f = Instance.new("Frame", p); f.Size, f.BackgroundColor3 = UDim2.new(1,-5,0,50), Theme.Element; Instance.new("UICorner", f)
+    local l = Instance.new("TextLabel", f); l.Size, l.Position, l.Text, l.Font, l.TextColor3, l.TextXAlignment, l.BackgroundTransparency = UDim2.new(1,-80,1,0), UDim2.new(0,15,0,0), text, "GothamMedium", Theme.Text, "Left", 1
+    UI_Elements[key] = l; local btn = Instance.new("TextButton", f); btn.Size, btn.Position, btn.BackgroundColor3, btn.Text = UDim2.new(0,40,0,21), UDim2.new(1,-55,0.5,-10), Color3.fromRGB(45,47,55), ""
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(1,0); local dot = Instance.new("Frame", btn); dot.Size, dot.Position, dot.BackgroundColor3 = UDim2.new(0,15,0,15), UDim2.new(0,3,0.5,-7), Color3.new(1,1,1); Instance.new("UICorner", dot).CornerRadius = UDim.new(1,0)
+    local s = false; btn.MouseButton1Click:Connect(function() s = not s; dot:TweenPosition(s and UDim2.new(1,-18,0.5,-7) or UDim2.new(0,3,0.5,-7), "Out", "Quart", 0.2, true) btn.BackgroundColor3 = s and Theme.Accent or Color3.fromRGB(45,47,55) cb(s) end)
+end
+local function AddInput(p, text, key, cb)
+    local f = Instance.new("Frame", p); f.Size, f.BackgroundColor3 = UDim2.new(1,-5,0,50), Theme.Element; Instance.new("UICorner", f)
+    local l = Instance.new("TextLabel", f); l.Size, l.Position, l.Text, l.Font, l.TextColor3, l.TextXAlignment, l.BackgroundTransparency = UDim2.new(1,-90,1,0), UDim2.new(0,15,0,0), text, "GothamMedium", Theme.Text, "Left", 1
+    UI_Elements[key] = l; local i = Instance.new("TextBox", f); i.Size, i.Position, i.BackgroundColor3, i.TextColor3, i.Text = UDim2.new(0,60,0,26), UDim2.new(1,-75,0.5,-13), Theme.Bg, Theme.Accent, ""
+    i.Font, i.TextSize = "GothamMedium", 12; Instance.new("UICorner", i); i.FocusLost:Connect(function() cb(tonumber(i.Text) or 16) end)
+end
+
+AddToggle(Combat, "Prism Aimlock", "AimToggle", function(v) Settings.Aimlock = v end)
+AddToggle(Combat, "Live Role ESP", "ESPToggle", function(v) Settings.ESP = v end)
+AddInput(Combat, "WalkSpeed", "WSLabel", function(v) Settings.WalkSpeed = v end)
+AddInput(Combat, "JumpPower", "JPLabel", function(v) Settings.JumpPower = v end)
+
+local Others = CreateTab("Others", "Tab3")
+local LH = Instance.new("TextLabel", Others); LH.Size, LH.Text, LH.Font, LH.TextColor3, LH.BackgroundTransparency = UDim2.new(1,0,0,30), "Select Language", "GothamBold", Theme.Accent, 1; UI_Elements.LangHeader = LH
+for lang, _ in pairs(Languages) do
+    local lb = Instance.new("TextButton", Others); lb.Size, lb.BackgroundColor3, lb.Text, lb.Font, lb.TextColor3 = UDim2.new(1,-5,0,38), Theme.Element, lang, "GothamMedium", Theme.Text
+    Instance.new("UICorner", lb).CornerRadius = UDim.new(0,8); lb.MouseButton1Click:Connect(function() CurrentLang = lang UpdateUI() end)
+end
+
+-- [[ SYSTEM ]] --
+Mini.MouseButton1Click:Connect(function() Main.Visible = false RestoreBtn.Visible = true end)
+Close.MouseButton1Click:Connect(function() Gui:Destroy() end)
+RestoreBtn.MouseButton1Click:Connect(function() Main.Visible = true RestoreBtn.Visible = false end)
+
+local drag, dStart, sPos
+Main.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 then drag, dStart, sPos = true, i.Position, Main.Position end end)
+UserInputService.InputChanged:Connect(function(i) if drag and i.UserInputType == Enum.UserInputType.MouseMovement then
+    local delta = i.Position - dStart Main.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + delta.X, sPos.Y.Scale, sPos.Y.Offset + delta.Y)
+end end)
+UserInputService.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 then drag = false end end)
+
+UpdateUI()
